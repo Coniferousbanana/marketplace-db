@@ -51,3 +51,4 @@ WHERE products.category_id = 1
 ORDER BY products.price desc
 LIMIT 10
 offset 30;
+
