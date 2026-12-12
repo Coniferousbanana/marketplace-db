@@ -262,5 +262,4 @@ FROM v_top_products
 ORDER BY units_sold DESC
 LIMIT 10;
 ```
-
----
+```
