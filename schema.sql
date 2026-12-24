@@ -42,6 +42,9 @@ CREATE TABLE products (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Лабораторная работа №6: добавление JSONB-столбца
+ALTER TABLE products ADD COLUMN IF NOT EXISTS attributes JSONB DEFAULT '{}';
+
 -- 5. Складские остатки
 CREATE TABLE stock (
     product_id BIGINT PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
@@ -120,3 +123,16 @@ CREATE TABLE deliveries (
     delivery_status TEXT NOT NULL DEFAULT 'processing',
     delivery_date TIMESTAMPTZ
 );
+
+-- Лабраторная работа №5 Таблица для хранения истории изменения цен (для задания 4)
+CREATE TABLE price_change_log (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    product_id BIGINT NOT NULL,
+    old_price NUMERIC(12,2),
+    new_price NUMERIC(12,2),
+    changed_at TIMESTAMPTZ DEFAULT now(),
+    changed_by TEXT DEFAULT current_user
+);
+
+-- Добавляем поле рейтинга в products, если его нет
+ALTER TABLE products ADD COLUMN IF NOT EXISTS rating NUMERIC(3,2) DEFAULT 0;

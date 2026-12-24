@@ -1,5 +1,4 @@
 -- 1. ПОЛЬЗОВАТЕЛИ
--- Добавим больше пользователей, чтобы было кому быть продавцами
 INSERT INTO users (full_name, email, phone, role) VALUES
 ('Иван Петров', 'ivan.petrov@mail.ru', '+79001112233', 'buyer'),
 ('ООО Универсам Маркет', 'universam_market@gmail.com', '+79007778899', 'seller'), -- user_id = 2
@@ -11,19 +10,10 @@ INSERT INTO users (full_name, email, phone, role) VALUES
 ('Сергей Васильев', 'sergey.vasiliev@mail.ru', '+79003332211', 'buyer');
 
 -- 2. ПРОДАВЦЫ
--- Важно: seller.id будет зависеть от порядка вставки. 
--- Если users вставились с id 1..8, то первые два sellers получат id 1 и 2? 
--- НЕТ! Sellers - отдельная таблица со своим счетчиком.
--- Первый INSERT в sellers даст id=1, второй id=2.
 
 INSERT INTO sellers (user_id, store_name, description) VALUES
 (2, 'Универсам Маркет', 'Универсальный маркетплейс. Электроника, одежда, книги.'),
 (3, 'АшанГипермаркет', 'Огромное разнообразие товаров каждой категории');
-
--- Запомним ID продавцов для удобства (в реальном скрипте можно использовать CTE или переменные, 
--- но здесь мы полагаемся на то, что это первые две записи)
--- Seller 1 -> Universam (user 2)
--- Seller 2 -> (user 3)
 
 -- 3. КАТЕГОРИИ И ПОДКАТЕГОРИИ
 -- Сначала создаем корневые категории
@@ -32,8 +22,6 @@ INSERT INTO categories (name) VALUES
 ('Книги'),       -- id = 2
 ('Одежда');      -- id = 3
 
--- Теперь добавляем подкатегории для каждой родительской
--- Указываем parent_id явно, чтобы гарантировать связь
 INSERT INTO categories (parent_id, name) VALUES
 -- Подкатегории Электроники (parent_id = 1)
 (1, 'Смартфоны'),
@@ -45,10 +33,6 @@ INSERT INTO categories (parent_id, name) VALUES
 (3, 'Мужская одежда'),
 (3, 'Женская одежда');
 
--- Проверяем, что у нас получилось 9 категорий (3 родителя + 6 детей)
--- В реальном скрипте можно не проверять, но для отладки полезно знать ID:
--- Родители: 1, 2, 3
--- Дети: 4, 5, 6, 7, 8, 9
 
 -- 4. ТОВАРЫ (только в дочерних категориях)
 -- Распределяем товары между 6 подкатегориями циклично
@@ -63,6 +47,20 @@ SELECT
     (random() * 9000 + 100)::numeric(12,2) AS price
 FROM generate_series(1, 1000) AS g;
 
+
+-- Лабораторная работа №6: заполнение JSONB-характеристик
+UPDATE products SET attributes = '{"screen_size": "6.1", "ram_gb": 8, "storage_gb": 128}' 
+WHERE category_id = (SELECT id FROM categories WHERE name = 'Смартфоны');
+
+UPDATE products SET attributes = '{"cpu": "Intel i7", "ram_gb": 16, "screen_inches": 15.6}' 
+WHERE category_id = (SELECT id FROM categories WHERE name = 'Ноутбуки');
+
+UPDATE products SET attributes = '{"pages": 350, "author": "Иван Петров", "year": 2024}' 
+WHERE category_id = (SELECT id FROM categories WHERE name = 'Художественная литература');
+
+UPDATE products SET attributes = '{"size": "M", "material": "cotton", "color": "black"}' 
+WHERE category_id = (SELECT id FROM categories WHERE name = 'Женская одежда');
+
 -- 5. СКЛАДСКИЕ ОСТАТКИ
 INSERT INTO stock (product_id, quantity, updated_at)
 SELECT 
@@ -72,9 +70,6 @@ SELECT
 FROM products p;
 
 -- 6. АДРЕСА
--- Обновим адреса, добавив адрес для нового продавца (user_id=3), если нужно, 
--- но в таблице deliveries адреса берутся от buyer (user_id заказа).
--- Оставим как есть, но убедимся, что у покупателей есть адреса.
 INSERT INTO addresses (user_id, city, street, house, apartment) VALUES
 (1, 'Москва', 'ул. Ленина', '10', '5'),
 (1, 'Санкт-Петербург', 'Невский проспект', '25', NULL),
@@ -85,7 +80,6 @@ INSERT INTO addresses (user_id, city, street, house, apartment) VALUES
 (8, 'Ростов-на-Дону', 'ул. Пушкинская', '100', '15'); -- Сергей
 
 -- 7. КОРЗИНЫ
--- Создадим корзины для разных покупателей
 INSERT INTO carts (user_id) VALUES (1), (4), (5), (6);
 
 -- 7.1. ПОЗИЦИИ КОРЗИН
@@ -112,9 +106,6 @@ SELECT cart_id, product_id, quantity
 FROM final_items;
 
 -- 8. ЗАКАЗЫ
--- Генерируем заказы от разных пользователей (id 1, 4, 5, 6, 7, 8 - покупатели)
--- Исключаем пользователей-продавцов (2, 3) из списка покупателей для реализма, 
--- хотя технически они могут покупать.
 INSERT INTO orders (user_id, status, total_amount, created_at)
 SELECT 
     -- Выбираем случайного покупателя из списка: 1, 4, 5, 6, 7, 8
@@ -181,11 +172,6 @@ FROM orders o
 WHERE o.status != 'new';
 
 -- 11. ДОСТАВКИ
--- Внимание: адрес берется от пользователя заказа. 
--- Если у пользователя нет адреса, этот запрос может вернуть NULL или ошибку, если NOT NULL.
--- В нашей схеме addresses.user_id NOT NULL, но в deliveries address_id NOT NULL.
--- Убедимся, что у всех пользователей, делающих заказы, есть адреса.
--- В шаге 6 мы добавили адреса для 1, 4, 5, 6, 7, 8. Все ок.
 
 INSERT INTO deliveries (order_id, address_id, delivery_status, delivery_date)
 SELECT 
@@ -226,3 +212,9 @@ FROM orders o
 JOIN order_items oi ON o.id = oi.order_id
 WHERE o.status = 'delivered'
 ORDER BY o.user_id, oi.product_id, random();
+
+UPDATE products p
+SET rating = COALESCE(
+    (SELECT ROUND(AVG(score)::numeric, 2) FROM reviews WHERE product_id = p.id),
+    0
+);
